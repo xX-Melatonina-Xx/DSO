@@ -10,9 +10,9 @@ public class Sun : MonoBehaviour
         directionalLightTransform.forward = GetSunDir();
     }
 
-    void Update()
+    void FixedUpdate()
     {
-        directionalLightTransform.forward = GetSunDir();
+        directionalLightTransform.rotation = Quaternion.Slerp(directionalLightTransform.rotation, Quaternion.LookRotation(GetSunDir()), 0.0065f);
     }
 
     private static Vector3 GetSunDir()
