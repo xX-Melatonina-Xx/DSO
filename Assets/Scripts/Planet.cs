@@ -1,21 +1,57 @@
-using System;
+using System.Collections.Generic;
 using UnityEngine;
 using static System.Math;
 
 public class Planet : MonoBehaviour
 {
     [SerializeField] OrbitingBody planetSO;
-    [SerializeField] OrbitingBody earth;
+
+    private List<OrbitingBody> otherPlanets = new List<OrbitingBody>();
+    private OrbitingBody earth;
+    private float sunGravitationalParameter = 0.0002959122f;
+    private double E;
 
     private void Start()
     {
-        Vector3 dir = GetPlanetDir();
-        transform.rotation = Quaternion.LookRotation(dir);
+        earth = GetPlanetSO("Earth");
+        otherPlanets.Add(GetPlanetSO("Mercury"));
+        otherPlanets.Add(GetPlanetSO("Venus"));
+        otherPlanets.Add(earth);
+        otherPlanets.Add(GetPlanetSO("Mars"));
+        otherPlanets.Add(GetPlanetSO("Jupiter"));
+        otherPlanets.Add(GetPlanetSO("Saturn"));
+        otherPlanets.Add(GetPlanetSO("Uranus"));
+        otherPlanets.Add(GetPlanetSO("Neptune"));
+        otherPlanets.Remove(planetSO);
+
+        if (!planetSO.Equals(earth))
+        {
+            Vector3 dir = GetPlanetDir();
+            transform.rotation = Quaternion.LookRotation(dir);
+        }
     }
     private void FixedUpdate()
     {
-        Vector3 dir = GetPlanetDir();
-        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 0.0065f);
+        if (!planetSO.Equals(earth))
+        {
+            Vector3 dir = GetPlanetDir();
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 0.0065f);
+        }
+    }
+    private static Vector3 RotateVectorToEcliptic(Vector3 vector, OrbitingBody planet)
+    {
+        double cosO = Cos(planet.OMEGA);
+        double sinO = Sin(planet.OMEGA);
+        double cosw = Cos(planet.omega);
+        double sinw = Sin(planet.omega);
+        double cosi = Cos(planet.i);
+        double sini = Sin(planet.i);
+
+        double x = (cosO * cosw - sinO * sinw * cosi) * vector.x + (-cosO * sinw - sinO * cosw * cosi) * vector.y;
+        double y = (sinO * cosw + cosO * sinw * cosi) * vector.x + (-sinO * sinw + cosO * cosw * cosi) * vector.y;
+        double z = (sini * sinw * vector.x) + (sini * cosw * vector.y);
+
+        return new Vector3((float)x, (float)y, (float)z);
     }
 
     private Vector3 GetHeliocentricPosition(OrbitingBody planet)
@@ -23,58 +59,72 @@ public class Planet : MonoBehaviour
         double M = planet.M0 + planet.n * Astrotime.GetDaysFromJ2000();
         M = M % (2 * PI);
 
-        double E = M;
+        E = M;
         for (int i = 0; i < 4; i++)
         {
             E = E - (E - planet.e * Sin(E) - M) / (1 - planet.e * Cos(E));
         }
 
-        double v = 2 * Atan(Sqrt((1 + planet.e) / (1 - planet.e)) * Tan(E / 2));
+        planet.r = planet.a * (1 - planet.e * Cos(E));
 
-        double r = planet.a * (1 - planet.e * Cos(E));
+        Vector3 flatOrbitPos = new Vector3();
+        flatOrbitPos.x = (float)(planet.a * (Cos(E) - planet.e));
+        flatOrbitPos.y = (float)(planet.a * Sqrt(1 - planet.e * planet.e) * Sin(E));
+        Vector3 orbitPos = RotateVectorToEcliptic(flatOrbitPos, planet);
 
-        float x = (float)(r * (Cos(planet.OMEGA) * Cos(planet.omega + v) - Sin(planet.OMEGA) * Sin(planet.omega + v) * Cos(planet.i)));
-        float y = (float)(r * (Sin(planet.OMEGA) * Cos(planet.omega + v) + Cos(planet.OMEGA) * Sin(planet.omega + v) * Cos(planet.i)));
-        float z = (float)(r * (Sin(planet.omega + v) * Sin(planet.i)));
-        return new Vector3(x, y, z);
+        Vector3 flatVelocityVec = new Vector3();
+        flatVelocityVec.x = (float)(-((planet.a * planet.n * Sin(E)) / (1 - planet.e * Cos(E))));
+        flatVelocityVec.y = (float)((planet.a * planet.n * Sqrt(1 - planet.e * planet.e) * Cos(E)) / (1 - planet.e * Cos(E)));
+        Vector3 velocityVector = RotateVectorToEcliptic(flatVelocityVec, planet);
+
+        return orbitPos;
     }
 
     public Vector3 GetPlanetDir()
     {
-        Vector3 vecToPlanet = GetHeliocentricPosition(planetSO) - GetHeliocentricPosition(earth);
+        Vector3 orbitPos = GetHeliocentricPosition(planetSO);
 
-        double epsilon = 0.409092804;
+        Vector3 sunGravitatonalAcceleration = -sunGravitationalParameter * orbitPos / (float)Pow(planetSO.r, 3);
 
-        double yPrim = vecToPlanet.y * Cos(epsilon) - vecToPlanet.z * Sin(epsilon);
-        double zPrim = vecToPlanet.y * Sin(epsilon) + vecToPlanet.z * Cos(epsilon);
+        Vector3 totalOtherPlanetsAcceleration = new Vector3();
+        foreach (OrbitingBody otherPlanet in otherPlanets)
+        {
+            totalOtherPlanetsAcceleration += (float)otherPlanet.gp * (GetHeliocentricPosition(otherPlanet) - orbitPos) / (float)(Pow((GetHeliocentricPosition(otherPlanet) - orbitPos).magnitude, 3));
+        }
 
-        double R = Sqrt(vecToPlanet.x * vecToPlanet.x + yPrim * yPrim + zPrim * zPrim);
+        Vector3 totalAcceleration = sunGravitatonalAcceleration + totalOtherPlanetsAcceleration;
 
-        double Dec  = Asin(zPrim / R);
-        double RA = Atan2(yPrim, vecToPlanet.x);
+        Vector3 vecToPlanet = orbitPos - GetHeliocentricPosition(earth);
 
-        double HA = Astrotime.GetLST() - RA;
+        //w AU
+        float distanceToPlanet = vecToPlanet.magnitude;
 
-        double Alt = Asin(Sin(Player.lat * PI / 180) * Sin(Dec) + Cos(Player.lat * PI / 180) * Cos(Dec) * Cos(HA));
-        double Az = Atan2(-Sin(HA), Tan(Dec) * Cos(Player.lat * PI / 180) - Sin(Player.lat * PI / 180) * Cos(HA));
+        float epsilon = 0.409092804f;
+        float x = vecToPlanet.x;
+        float y = vecToPlanet.y * Mathf.Cos(epsilon) - vecToPlanet.z * Mathf.Sin(epsilon);
+        float z = vecToPlanet.y * Mathf.Sin(epsilon) + vecToPlanet.z * Mathf.Cos(epsilon);
 
-        double x = Cos(Alt) * Sin(Az);
-        double y = Cos(Alt) * Cos(Az);
-        double z = Sin(Alt);
+        float RA = Mathf.Atan2(y, x);
+        float DEC = Mathf.Asin(z / distanceToPlanet);
+        RA = (RA + 2 * Mathf.PI) % (2 * Mathf.PI);
 
-        return new Vector3(-(float)y, (float)z, (float)x);
+        float HA = (float)Astrotime.GetLST() - RA;
+        HA = Mathf.Repeat(HA + Mathf.PI, 2 * Mathf.PI) - Mathf.PI;
+
+        float lat = (float)Player.lat;
+        float lon = (float)Player.lon;
+
+        float ALT = Mathf.Asin(Mathf.Sin(lat) * Mathf.Sin(DEC) + Mathf.Cos(lat) * Mathf.Cos(DEC) * Mathf.Cos(HA));
+        ALT = Mathf.Clamp(ALT, -Mathf.PI / 2, Mathf.PI / 2);
+        float AZ = Mathf.Atan2(-Mathf.Sin(HA), Mathf.Cos(lat) * Mathf.Tan(DEC) - Mathf.Sin(lat) * Mathf.Cos(HA));
+        AZ = (AZ + 2 * Mathf.PI) % (2 * Mathf.PI);
+
+        Vector3 dir = new Vector3(-Mathf.Cos(ALT) * Mathf.Cos(AZ), Mathf.Sin(ALT), Mathf.Cos(ALT) * Mathf.Sin(AZ));
+        return dir.normalized;
+    }
+
+    public static OrbitingBody GetPlanetSO(string name)
+    {
+        return Resources.Load<OrbitingBody>($"ScriptableObjects/{name}");
     }
 }
-
-
-
-
-
-//public static Planet MERCURY = new(0.387098, 0.205630, 0.122260, 0.843546, 0.508309, 3.050765, 0.001246, 4.9630, 1.0610);
-//public static Planet VENUS = new(0.723332, 0.006772, 0.059248, 1.338318, 0.957352, 0.880829, 0.027962, 4.6660, 1.1600);
-//public static Planet EARTH = new(1.000000, 0.0167086, 0.00000087, -0.196535, 1.993302, 6.240061, 0.0172021, 0.0000, 1.5707963);
-//public static Planet MARS = new(1.523679, 0.093400, 0.032299, 0.865309, 4.999256, 0.338423, 0.009146, 5.4336, 0.9170);
-//public static Planet JUPITER = new(5.20260, 0.048498, 0.022765, 1.753601, 4.780067, 0.349065, 0.001451, 4.9190, 1.1230);
-//public static Planet SATURN = new(9.55491, 0.055508, 0.043405, 1.983783, 5.923507, 5.532694, 0.000584, 0.6980, 1.4660);
-//public static Planet URANUS = new(19.2184, 0.046295, 0.013497, 1.291648, 1.692850, 2.482220, 0.000205, 4.1890, -0.2640);
-//public static Planet NEPTUNE = new(30.1104, 0.008988, 0.030844, 2.300061, 4.769230, 4.472019, 0.000104, 5.3290, 0.7360);

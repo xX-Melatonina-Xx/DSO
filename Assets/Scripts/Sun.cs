@@ -32,12 +32,12 @@ public class Sun : MonoBehaviour
         float RA = Mathf.Atan2(Mathf.Cos(epsilon * Mathf.Deg2Rad) * Mathf.Sin(lambda * Mathf.Deg2Rad), Mathf.Cos(lambda * Mathf.Deg2Rad));
         float DEC = Mathf.Asin(Mathf.Sin(epsilon * Mathf.Deg2Rad) * Mathf.Sin(lambda * Mathf.Deg2Rad));
 
-        RA = (RA + Mathf.PI) % (2 * Mathf.PI);
+        RA = Mathf.Repeat(RA, 2 * Mathf.PI);
 
         float HA = (float)Astrotime.GetLST() - RA;
 
         float Alt = Mathf.Asin(Mathf.Sin(DEC) * Mathf.Sin((float)Player.lat * Mathf.Deg2Rad) + Mathf.Cos(DEC) * Mathf.Cos((float)Player.lat * Mathf.Deg2Rad) * Mathf.Cos(HA));
-        float Az = Mathf.Atan2(-Mathf.Cos(DEC) * Mathf.Cos((float)Player.lat * Mathf.Deg2Rad) * Mathf.Sin(HA), Mathf.Sin(DEC) - Mathf.Sin((float)Player.lat * Mathf.Deg2Rad) * Mathf.Sin(Alt));
+        float Az = Mathf.Atan2(-Mathf.Cos(DEC) * Mathf.Sin(HA), Mathf.Sin(DEC) * Mathf.Cos((float)Player.lat * Mathf.Deg2Rad) - Mathf.Cos(DEC) * Mathf.Sin((float)Player.lat * Mathf.Deg2Rad) * Mathf.Cos(HA));
 
         if (Az < 0) Az += 2 * Mathf.PI;
 
@@ -47,6 +47,8 @@ public class Sun : MonoBehaviour
         double z = Mathf.Cos(Alt) * Mathf.Cos(Az);
         double y = Mathf.Sin(Alt);
 
-        return new Vector3((float)-z, (float)y, (float)x);
+        Debug.Log($"ALT{Alt}| AZ {Az}| HA {HA}| RA {RA * Mathf.Rad2Deg}| DEC {DEC * Mathf.Rad2Deg}");
+
+        return new Vector3((float)-y, (float)z, (float)-x);
     }
 }

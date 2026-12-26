@@ -25,7 +25,7 @@ public class Astrotime
 
     public static double GetT()
     {
-        return (GetJD() - 2451545.0) / 36525.0;
+        return GetDaysFromJ2000() / 36525.0;
     }
 
     public static double GetDaysFromJ2000()
@@ -35,14 +35,14 @@ public class Astrotime
 
     public static double GetGST()
     {
-        double GST = 280.46061837 + 360.98564736629 * (GetJD() - 2451545.0);
+        double GST = 280.46061837 + 360.98564736629 * GetDaysFromJ2000();
         GST = (GST + 360) % 360;
         return GST * Math.PI / 180;
     }
 
     public static double GetCurrGMST()
     {
-        double GMST = 18.697374558 + 24.06570982441908 * (GetJD() - 2451545.0);
+        double GMST = 18.697374558 + 24.06570982441908 * GetDaysFromJ2000();
         GMST = (GMST+ 24) % 24;
 
         return GMST;

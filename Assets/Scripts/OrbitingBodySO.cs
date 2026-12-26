@@ -3,6 +3,7 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "OrbitingBodySO", menuName = "OrbitingBodySO/OrbitingBodySO")]
 public class OrbitingBody : ScriptableObject
 {
+    public string title;
     public double a;
     public double e;
     public double i;
@@ -12,4 +13,6 @@ public class OrbitingBody : ScriptableObject
     public double n;
     public double RA;
     public double DEC;
+    public double r;
+    public double gp;
 }

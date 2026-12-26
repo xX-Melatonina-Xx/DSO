@@ -1,24 +1,18 @@
-using JetBrains.Annotations;
-using NUnit.Framework;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.Text;
-using TMPro;
 using UnityEngine;
 
 public class StarfieldController : MonoBehaviour
 {
+    [SerializeField] private Mesh starMesh;
+    [SerializeField] private Material starMaterial;
     [SerializeField] private bool calculateStars = true;
     [SerializeField] private float difference = 0.4f; // im wiekszy float, tym wieksza roznica
     [SerializeField] private float scaleModifier = 0.003f;
-    public float distance;
-    public float magnitudeLimit;
-    public bool displayStars = true;
-
-    public Mesh starMesh;
-    public Material starMaterial;
+    [SerializeField] private float distance;
+    [SerializeField] private float magnitudeLimit;
+    [SerializeField] private bool displayStars = true;
 
     List<Matrix4x4[]> batches = new List<Matrix4x4[]>();
 
@@ -37,8 +31,9 @@ public class StarfieldController : MonoBehaviour
         if (calculateStars)
         {
             List<Matrix4x4> allMatrices = new List<Matrix4x4>();
-            var entries = File.ReadAllLines("Assets\\Resources\\Data\\starfield_deep.csv");
-
+            TextAsset starData = Resources.Load<TextAsset>("Data/starfield_deep");
+            var entries = starData.text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            
             foreach (var entry in entries)
             {
                 var fields = entry.Split(',');
@@ -136,7 +131,7 @@ public class StarfieldController : MonoBehaviour
             R = 255;
             G = (int)Math.Round(99.4708025861 * Math.Log(t) - 161.1195681661);
         }
-        else if (tempK > 6600f)
+        else
         {
             R = (int)Math.Round(329.698727446 * Math.Pow(t - 60, -0.1332047592));
             G = (int)Math.Round(288.1221695283 * Math.Pow(t - 60, -0.0755148492));
