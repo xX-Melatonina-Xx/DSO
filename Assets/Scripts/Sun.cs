@@ -49,6 +49,6 @@ public class Sun : MonoBehaviour
 
         Debug.Log($"ALT{Alt}| AZ {Az}| HA {HA}| RA {RA * Mathf.Rad2Deg}| DEC {DEC * Mathf.Rad2Deg}");
 
-        return new Vector3((float)-y, (float)z, (float)-x);
+        return new Vector3((float)z, (float)-y, (float)-x);
     }
 }
