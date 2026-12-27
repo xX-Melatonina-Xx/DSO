@@ -15,4 +15,5 @@ public class OrbitingBody : ScriptableObject
     public double DEC;
     public double r;
     public double gp;
+    public double radius;
 }

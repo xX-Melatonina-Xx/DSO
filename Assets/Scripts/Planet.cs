@@ -4,12 +4,14 @@ using static System.Math;
 
 public class Planet : MonoBehaviour
 {
-    [SerializeField] OrbitingBody planetSO;
+    [SerializeField] private OrbitingBody planetSO;
+    [SerializeField] private Transform prefabTransform;
 
     private List<OrbitingBody> otherPlanets = new List<OrbitingBody>();
     private OrbitingBody earth;
     private float sunGravitationalParameter = 0.0002959122f;
     private double E;
+    private float angularDiameter; //w radianach
 
     private void Start()
     {
@@ -24,19 +26,15 @@ public class Planet : MonoBehaviour
         otherPlanets.Add(GetPlanetSO("Neptune"));
         otherPlanets.Remove(planetSO);
 
-        if (!planetSO.Equals(earth))
-        {
-            Vector3 dir = GetPlanetDir();
-            transform.rotation = Quaternion.LookRotation(dir);
-        }
+        Vector3 dir = GetPlanetDir();
+        transform.rotation = Quaternion.LookRotation(dir);
+        prefabTransform.localScale = 2 * Vector3.Distance(prefabTransform.position, Vector3.zero) * Mathf.Tan(angularDiameter / 2) * Vector3.one;
     }
     private void FixedUpdate()
     {
-        if (!planetSO.Equals(earth))
-        {
-            Vector3 dir = GetPlanetDir();
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 0.0065f);
-        }
+        Vector3 dir = GetPlanetDir();
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 0.0065f);
+        prefabTransform.localScale = 2 * Vector3.Distance(prefabTransform.position, Vector3.zero) * Mathf.Tan(angularDiameter / 2) * Vector3.one;
     }
     private static Vector3 RotateVectorToEcliptic(Vector3 vector, OrbitingBody planet)
     {
@@ -94,25 +92,35 @@ public class Planet : MonoBehaviour
 
         Vector3 totalAcceleration = sunGravitatonalAcceleration + totalOtherPlanetsAcceleration;
 
-        Vector3 vecToPlanet = orbitPos - GetHeliocentricPosition(earth);
+        Vector3 geocentricDir = orbitPos - GetHeliocentricPosition(earth);
+
+        float epsilon = 23.439281f * Mathf.Deg2Rad;
+
+        float y = geocentricDir.y * Mathf.Cos(epsilon) - geocentricDir.z * Mathf.Sin(epsilon);
+        float z = geocentricDir.y * Mathf.Sin(epsilon) + geocentricDir.z * Mathf.Cos(epsilon);
+
+        geocentricDir.y = y;
+        geocentricDir.z = z;
+
+        float lat = (float)Player.lat * Mathf.Deg2Rad;
+
+        float earthRadius = 6371f;
+        float xObs = earthRadius * Mathf.Cos(lat) * Mathf.Cos((float)Astrotime.GetLST());
+        float yObs = earthRadius * Mathf.Cos(lat) * Mathf.Sin((float)Astrotime.GetLST());
+        float zObs = earthRadius * Mathf.Sin(lat);
+
+        Vector3 observerPos = new Vector3(xObs / 149597870.7f, yObs / 149597870.7f, zObs / 149597870.7f);
+        Vector3 topocentricDir = geocentricDir - observerPos;
 
         //w AU
-        float distanceToPlanet = vecToPlanet.magnitude;
+        float distanceFromEarth = topocentricDir.magnitude;
 
-        float epsilon = 0.409092804f;
-        float x = vecToPlanet.x;
-        float y = vecToPlanet.y * Mathf.Cos(epsilon) - vecToPlanet.z * Mathf.Sin(epsilon);
-        float z = vecToPlanet.y * Mathf.Sin(epsilon) + vecToPlanet.z * Mathf.Cos(epsilon);
-
-        float RA = Mathf.Atan2(y, x);
-        float DEC = Mathf.Asin(z / distanceToPlanet);
+        float RA = Mathf.Atan2(topocentricDir.y, topocentricDir.x);
         RA = (RA + 2 * Mathf.PI) % (2 * Mathf.PI);
+        float DEC = Mathf.Asin(topocentricDir.z / distanceFromEarth);
 
         float HA = (float)Astrotime.GetLST() - RA;
         HA = Mathf.Repeat(HA + Mathf.PI, 2 * Mathf.PI) - Mathf.PI;
-
-        float lat = (float)Player.lat;
-        float lon = (float)Player.lon;
 
         float ALT = Mathf.Asin(Mathf.Sin(lat) * Mathf.Sin(DEC) + Mathf.Cos(lat) * Mathf.Cos(DEC) * Mathf.Cos(HA));
         ALT = Mathf.Clamp(ALT, -Mathf.PI / 2, Mathf.PI / 2);
@@ -120,11 +128,31 @@ public class Planet : MonoBehaviour
         AZ = (AZ + 2 * Mathf.PI) % (2 * Mathf.PI);
 
         Vector3 dir = new Vector3(-Mathf.Cos(ALT) * Mathf.Cos(AZ), Mathf.Sin(ALT), Mathf.Cos(ALT) * Mathf.Sin(AZ));
+
+        angularDiameter = 2 * Mathf.Atan((float)(planetSO.radius / distanceFromEarth / 149597870.7f));
+
         return dir.normalized;
+    }
+
+    public float GetPhase()
+    {
+        Vector3 sunPos = Vector3.zero;
+        Vector3 planetPos = GetHeliocentricPosition(planetSO);
+        Vector3 earthPos = GetHeliocentricPosition(earth);
+
+        Vector3 vecToSun = sunPos - planetPos;
+        Vector3 vecToEarth = earthPos - planetPos;
+
+        float phaseAngle = Vector3.Angle(vecToSun, vecToEarth);
+        float phase = (1 + Mathf.Cos(phaseAngle * Mathf.Deg2Rad)) / 2;
+
+        Vector3 phaseSide = vecToSun - Vector3.Dot(vecToSun, vecToEarth) * vecToEarth;
+
+        return phase;
     }
 
     public static OrbitingBody GetPlanetSO(string name)
     {
-        return Resources.Load<OrbitingBody>($"ScriptableObjects/{name}");
+        return Resources.Load<OrbitingBody>($"Scriptable_objects/{name}");
     }
 }

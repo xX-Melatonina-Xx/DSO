@@ -1,5 +1,4 @@
 using System;
-using System.Security.Cryptography;
 using UnityEngine;
 
 public class Sun : MonoBehaviour
@@ -46,8 +45,6 @@ public class Sun : MonoBehaviour
         double x = Mathf.Cos(Alt) * Mathf.Sin(Az);
         double z = Mathf.Cos(Alt) * Mathf.Cos(Az);
         double y = Mathf.Sin(Alt);
-
-        Debug.Log($"ALT{Alt}| AZ {Az}| HA {HA}| RA {RA * Mathf.Rad2Deg}| DEC {DEC * Mathf.Rad2Deg}");
 
         return new Vector3((float)z, (float)-y, (float)-x);
     }
